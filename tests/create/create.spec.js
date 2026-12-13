@@ -6,6 +6,7 @@ import {MyAdsPage} from '../../pages/myAdsPage.js';
 import {AdDetailsPage} from "../../pages/adDetailsPage.js";
 import {getAdvertisementData} from '../../fixtures/advertisementData.js';
 import {LoginPage} from '../../pages/loginPage.js';
+import {AdCard} from '../../pages/adCard.js';
 
 async function expectFormPreserved(createAdPage, ad, createAdRequests) {
     await expect(createAdPage.titleInput).toHaveValue(ad.title);
@@ -14,7 +15,7 @@ async function expectFormPreserved(createAdPage, ad, createAdRequests) {
     await expect(createAdPage.quantityInput).toBeVisible();
     await expect(createAdPage.quantityInput).toHaveValue(String(ad.quantity));
     await expect(createAdPage.photoPreview).toBeVisible();
-    expect(createAdRequests).toHaveLength(0);
+    expect(createAdRequests, 'Запрос на создание объявления не должен отправляться').toHaveLength(0);
 }
 
 
@@ -25,29 +26,27 @@ test('Создание объявления', async ({authedPage, listenForAd}) 
     const myAdsPage = new MyAdsPage(authedPage);
     const adDetailsPage = new AdDetailsPage(authedPage);
     const ad = getAdvertisementData();
+    const card = new AdCard(authedPage, ad.title);
 
     await mainPage.openCreateAd();
     await createAdPage.createAd(ad);
-    const id = await listenForAd;
-
-    expect(id).toBeTruthy();
-
+    await listenForAd;
     await mainPage.openProfile();
     await profilePage.openMyAds();
-    await expect(myAdsPage.advertisementTitle(ad.title))
-        .toHaveText(ad.title);
-
+    const profileTitle = await myAdsPage.advertisementTitle(ad.title).innerText();
     await mainPage.open();
     await mainPage.search(ad.title);
-    await expect(mainPage.adTitles).toHaveText([ad.title]);
-    await expect(mainPage.adTitles).toBeVisible();
+    await expect(AdCard.all(authedPage)).toHaveCount(1);
+    const catalogTitle = await card.title.innerText();
+    await card.open();
 
-    await mainPage.openAd();
+    expect(profileTitle, 'Название объявления в профиле').toBe(ad.title);
+    expect(catalogTitle, 'Название объявления в каталоге').toBe(ad.title);
     await expect(adDetailsPage.title).toHaveText(ad.title);
     await expect(adDetailsPage.description).toHaveText(ad.description);
     await expect(adDetailsPage.price).toHaveText(`${ad.price.toLocaleString('ru-RU')} ₽`);
     await expect(adDetailsPage.quantity).toHaveText(`В наличии ${ad.quantity} шт.`);
-    await expect(adDetailsPage.card).toMatchAriaSnapshot(`- img "${ad.title} - фото 1"`);
+    await expect(adDetailsPage.photo(ad.title)).toBeVisible();
 });
 
 
@@ -104,5 +103,5 @@ test('Попытка открытия формы создания объявле
 
     await expect(page).toHaveURL('/auth/login');
     await expect(loginPage.header).toBeVisible();
-    await expect(loginPage.header).toMatchAriaSnapshot('- heading "Вход в аккаунт"');
+    await expect(loginPage.heading('Вход в аккаунт')).toBeVisible();
 });

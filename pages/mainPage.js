@@ -8,8 +8,7 @@ export class MainPage extends BasePage {
         this.profileLink = page.locator('[data-marker="profile-link"]');
         this.createAdButton = page.locator('[data-marker="create-ad-button-desktop"]');
         this.searchInput = page.locator('[data-marker="search-input"]');
-        this.cards = page.locator('[data-marker="advertisement-card"]');
-        this.adTitles = this.cards.locator('[data-marker="ad-card-title"]');
+        this.favoritesLink = page.locator('[data-marker="favorites-link-guest"]');
     }
 
     async openLogin() {
@@ -29,7 +28,7 @@ export class MainPage extends BasePage {
         await this.searchInput.fill(title);
     }
 
-    async openAd() {
-        await this.adTitles.click();
+    async openFavorites() {
+        await this.favoritesLink.click();
     }
 }

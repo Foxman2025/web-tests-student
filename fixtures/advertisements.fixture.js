@@ -1,5 +1,6 @@
 import {test as base, expect} from './auth.fixture.js';
-import {getAdvertisement, deleteAdvertisement} from '../helpers/advertisements.js';
+import {createAdvertisement, getAdvertisement, deleteAdvertisement} from '../helpers/advertisements.js';
+import {getAdvertisementData} from './advertisementData.js';
 
 async function waitForAdId(page) {
     const response = await page.waitForResponse(response =>
@@ -10,6 +11,16 @@ async function waitForAdId(page) {
     const ad = await response.json();
 
     return ad.id;
+}
+
+async function deleteOwnAdvertisement(request, id, sellerAuth) {
+    const ad = await getAdvertisement(request, id);
+
+    if (!sellerAuth.user.id || ad.user_id !== sellerAuth.user.id) {
+        throw new Error('Объявление принадлежит другому пользователю');
+    }
+
+    await deleteAdvertisement(request, id, sellerAuth.token);
 }
 
 export const test = base.extend({
@@ -23,13 +34,7 @@ export const test = base.extend({
             throw new Error('Не получен ID созданного объявления');
         }
 
-        const ad = await getAdvertisement(request, id);
-
-        if (!sellerAuth.user.id || ad.user_id !== sellerAuth.user.id) {
-            throw new Error('Объявление принадлежит другому пользователю');
-        }
-
-        await deleteAdvertisement(request, id, sellerAuth.token);
+        await deleteOwnAdvertisement(request, id, sellerAuth);
     },
     createAdRequests: async ({page}, use) => {
         const requests = [];
@@ -43,6 +48,22 @@ export const test = base.extend({
         page.on('request', trackRequest);
         await use(requests);
         page.off('request', trackRequest);
+    },
+    createAd: async ({request, sellerAuth}, use) => {
+        const ids = [];
+
+        async function create() {
+            const data = getAdvertisementData();
+            const ad = await createAdvertisement(request, data, sellerAuth.token);
+            ids.push(ad.id);
+            return ad;
+        }
+
+        await use(create);
+
+        for (const id of ids) {
+            await deleteOwnAdvertisement(request, id, sellerAuth);
+        }
     },
 });
 
